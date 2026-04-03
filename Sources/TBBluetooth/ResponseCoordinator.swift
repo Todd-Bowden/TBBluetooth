@@ -13,7 +13,7 @@ enum ResponseCoordinatorError: Error {
 
 actor ResponseCoordinator<ID: Hashable, Value: Sendable>: Sendable {
     private var continuations: [ID: CheckedContinuation<Value, Error>] = [:]
-    private var readyValues: [ID: Value] = [:]
+    private var readyResults: [ID: Result<Value,Error>] = [:]
     private var timeoutTasks: [ID: Task<Void, Never>] = [:]
 
     @discardableResult
@@ -22,8 +22,13 @@ actor ResponseCoordinator<ID: Hashable, Value: Sendable>: Sendable {
             throw ResponseCoordinatorError.alreadyWaitingForID
         }
 
-        if let value = readyValues.removeValue(forKey: id) {
-            return value
+        if let result = readyResults.removeValue(forKey: id) {
+            switch result {
+            case .success(let value):
+                return value
+            case .failure(let error):
+                throw error
+            }
         }
 
         return try await withCheckedThrowingContinuation { continuation in
@@ -44,7 +49,7 @@ actor ResponseCoordinator<ID: Hashable, Value: Sendable>: Sendable {
         if let continuation = continuations.removeValue(forKey: id) {
             continuation.resume(returning: value)
         } else {
-            readyValues[id] = value
+            readyResults[id] = .success(value)
         }
     }
 
@@ -52,6 +57,8 @@ actor ResponseCoordinator<ID: Hashable, Value: Sendable>: Sendable {
         cancelTimeoutTask(id: id)
         if let continuation = continuations.removeValue(forKey: id) {
             continuation.resume(throwing: error)
+        } else {
+            readyResults[id] = .failure(error)
         }
     }
 
