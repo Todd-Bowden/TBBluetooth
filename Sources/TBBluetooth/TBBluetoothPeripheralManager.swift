@@ -8,12 +8,12 @@
 import Foundation
 import CoreBluetooth
 
-protocol TBBluetoothPeripheralDelegate: AnyObject {
+public protocol TBBluetoothPeripheralDelegate: AnyObject {
     func bluetoothPeripheralManagerDidUpdateState(state: CBManagerState)
 }
 
 @MainActor
-final class TBBluetoothPeripheralManager: NSObject, @MainActor CBPeripheralManagerDelegate {
+public final class TBBluetoothPeripheralManager: NSObject, @MainActor CBPeripheralManagerDelegate {
     let peripheralManagerID = "PeripheralManager"
     private var peripheralManager: CBPeripheralManager!
 
@@ -22,18 +22,18 @@ final class TBBluetoothPeripheralManager: NSObject, @MainActor CBPeripheralManag
     private let addServiceResponseCoordinator = ResponseCoordinator<SendableCBUUID,SendableCBUUID>()
     
     /// Delegate
-    weak var delegate: TBBluetoothPeripheralDelegate?
+    public weak var delegate: TBBluetoothPeripheralDelegate?
     
     /// Services that have been added to the PeripheralManager
     private(set) var services: [CBUUID:CBService] = [:]
     var serviceUUIDs: [CBUUID] { Array(services.keys) }
     
-    override init() {
+    public override init() {
         super.init()
         peripheralManager = CBPeripheralManager(delegate: self, queue: .main, options: nil)
     }
     
-    init(backgroundMode: Bool) {
+    public init(backgroundMode: Bool) {
         super.init()
         if backgroundMode {
             let peripheralManagerOptions = [CBPeripheralManagerOptionRestoreIdentifierKey:peripheralManagerID]
@@ -53,7 +53,7 @@ final class TBBluetoothPeripheralManager: NSObject, @MainActor CBPeripheralManag
     
     /// Publishes a service and any of its associated characteristics and characteristic descriptors to the local GATT database.
     @discardableResult
-    func add(service: CBMutableService, timeout: TimeInterval = 10) async throws -> CBService {
+    public func add(service: CBMutableService, timeout: TimeInterval = 10) async throws -> CBService {
         /// if an equivalent service already exists, no need to add, just return the existing service
         if let existingService = services[service.uuid], existingService.isEquivalentTo(service) {
             print("equivalent service already exists")
@@ -73,31 +73,31 @@ final class TBBluetoothPeripheralManager: NSObject, @MainActor CBPeripheralManag
     }
     
     /// Removes a specified published service from the local GATT database.
-    func remove(service: CBMutableService) {
+    public func remove(service: CBMutableService) {
         peripheralManager.remove(service)
         services[service.uuid] = nil
     }
     
     /// Remove service with the specified UUID
-    func remove(serviceID: CBUUID) {
+    public func remove(serviceID: CBUUID) {
         guard let service = mutableService(id: serviceID) else { return }
         remove(service: service)
     }
     
     /// Removes all published services from the local GATT database.
-    func removeAllServices() {
+    public func removeAllServices() {
         peripheralManager.removeAllServices()
         services.removeAll()
     }
     
     /// Start advertising service ids.
-    func startAdvertising(serviceIDs: [CBUUID]) async throws {
+    public func startAdvertising(serviceIDs: [CBUUID]) async throws {
         let advertisementData = [CBAdvertisementDataServiceUUIDsKey: serviceIDs]
         try await startAdvertising(advertisementData)
     }
     
     /// Advertises peripheral manager data.
-    func startAdvertising(_ advertisementData: [String : Any]? = nil, timeout: TimeInterval = 10) async throws {
+    public func startAdvertising(_ advertisementData: [String : Any]? = nil, timeout: TimeInterval = 10) async throws {
         let advertisementData = advertisementData ?? [CBAdvertisementDataServiceUUIDsKey: serviceUUIDs]
         let timeoutError = TBBluetoothError.peripheralManagerStartAdvertisingTimeout
         peripheralManager.startAdvertising(advertisementData)
@@ -105,33 +105,33 @@ final class TBBluetoothPeripheralManager: NSObject, @MainActor CBPeripheralManag
     }
     
     /// Stops advertising peripheral manager data.
-    func stopAdvertising() {
+    public func stopAdvertising() {
         peripheralManager.stopAdvertising()
     }
     
     ///  A Boolean value that indicates whether the peripheral is advertising data.
-    var isAdvertising: Bool {
+    public var isAdvertising: Bool {
         peripheralManager.isAdvertising
     }
     
     /// Sets the desired connection latency for an existing connection to a central device.
-    func setDesiredConnectionLatency(_ latency: CBPeripheralManagerConnectionLatency, for central: CBCentral) {
+    public func setDesiredConnectionLatency(_ latency: CBPeripheralManagerConnectionLatency, for central: CBCentral) {
         peripheralManager.setDesiredConnectionLatency(latency, for: central)
     }
     
     // MARK: Peripheral Manager Proxy Delegate Callbacks
     
-    func peripheralManager(_ peripheral: CBPeripheralManager, willRestoreState dict: [String : Any]) {
+    public func peripheralManager(_ peripheral: CBPeripheralManager, willRestoreState dict: [String : Any]) {
         if let services = dict[CBPeripheralManagerRestoredStateServicesKey] as? [CBMutableService] {
             self.services = services.dictionary
         }
     }
     
-    func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
+    public func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
         delegate?.bluetoothPeripheralManagerDidUpdateState(state: peripheralManager.state)
     }
     
-    func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: (any Error)?) {
+    public func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: (any Error)?) {
         let id = service.uuid
         if error == nil {
             services[id] = service
@@ -145,7 +145,7 @@ final class TBBluetoothPeripheralManager: NSObject, @MainActor CBPeripheralManag
         }
     }
     
-    func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: (any Error)?) {
+    public func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: (any Error)?) {
         Task { @MainActor [error] in
             if let error {
                 await startAdvertisingResponseCoordinator.fail(id: peripheralManagerID, error: error)
@@ -155,11 +155,11 @@ final class TBBluetoothPeripheralManager: NSObject, @MainActor CBPeripheralManag
         }
     }
     
-    func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
+    public func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
         
     }
     
-    func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
+    public func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveWrite requests: [CBATTRequest]) {
         
     }
     
